@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.22;
- 
-import {SwapMath} from '@uniswap/v4-core/src/libraries/SwapMath.sol';
-import {Hooks, IHooks} from '@uniswap/v4-core/src/libraries/Hooks.sol';
-import {BalanceDelta} from '@uniswap/v4-core/src/types/BalanceDelta.sol';
-import {Currency, CurrencyLibrary} from '@uniswap/v4-core/src/types/Currency.sol';
-import {PoolId, PoolIdLibrary} from '@uniswap/v4-core/src/types/PoolId.sol';
-import {PoolKey} from '@uniswap/v4-core/src/types/PoolKey.sol';
-import {BeforeSwapDelta, toBeforeSwapDelta} from '@uniswap/v4-core/src/types/BeforeSwapDelta.sol';
-import {SwapParams} from '@uniswap/v4-core/src/types/PoolOperation.sol';
-import {StateLibrary} from '@uniswap/v4-core/src/libraries/StateLibrary.sol';
-import {CurrencySettler} from '@uniswap/v4-core/test/utils/CurrencySettler.sol';
- 
-import {IPoolManager} from '@uniswap/v4-core/src/interfaces/IPoolManager.sol';
- 
-import {BaseHook} from 'v4-hooks-public/src/base/BaseHook.sol';
- 
- 
+
+import {SwapMath} from "@uniswap/v4-core/src/libraries/SwapMath.sol";
+import {Hooks, IHooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {Currency, CurrencyLibrary} from "@uniswap/v4-core/src/types/Currency.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {BeforeSwapDelta, toBeforeSwapDelta} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
+import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {CurrencySettler} from "@uniswap/v4-core/test/utils/CurrencySettler.sol";
+
+import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+
+import {BaseHook} from "v4-hooks-public/src/base/BaseHook.sol";
+
 /**
  * This contract sets up our Uniswap V4 integration, allowing for hook logic to be applied
  * to our pools. This also implements pool fee management and LP reward distribution through
@@ -29,18 +28,17 @@ import {BaseHook} from 'v4-hooks-public/src/base/BaseHook.sol';
  * individual contracts that are calling it.
  */
 contract InternalSwapPool is BaseHook {
- 
     using CurrencyLibrary for Currency;
     using CurrencySettler for Currency;
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
- 
+
     /// Minimum threshold for donations
-    uint public constant DONATE_THRESHOLD_MIN = 0.0001 ether;
- 
+    uint256 public constant DONATE_THRESHOLD_MIN = 0.0001 ether;
+
     /// The native token address
     address public immutable NATIVE_TOKEN;
- 
+
     /**
      * The amount of claimable tokens that are available to be `distributed` for a `PoolId`.
      *
@@ -48,23 +46,23 @@ contract InternalSwapPool is BaseHook {
      * @param amount1 The amount of currency1 that is available to be distributed
      */
     struct ClaimableFees {
-        uint amount0;
-        uint amount1;
+        uint256 amount0;
+        uint256 amount1;
     }
- 
+
     /// Maps the amount of claimable tokens that are available to be `distributed`
     /// for a `PoolId`.
-    mapping (PoolId _poolId => ClaimableFees _fees) internal _poolFees;
- 
+    mapping(PoolId _poolId => ClaimableFees _fees) internal _poolFees;
+
     /**
      * Sets our immutable {PoolManager} contract reference, used to initialise the BaseHook,
      * and also validates that the contract implementing this adheres to the hook address
      * validation.
      */
-    constructor (address _poolManager, address _nativeToken) BaseHook(IPoolManager(_poolManager)) {
+    constructor(address _poolManager, address _nativeToken) BaseHook(IPoolManager(_poolManager)) {
         NATIVE_TOKEN = _nativeToken;
     }
- 
+
     /**
      * Provides the {ClaimableFees} for a pool.
      *
@@ -75,7 +73,7 @@ contract InternalSwapPool is BaseHook {
     function poolFees(PoolKey calldata _poolKey) public view returns (ClaimableFees memory) {
         return _poolFees[_poolKey.toId()];
     }
- 
+
     /**
      * When fees are collected against a collection it is sent as ETH in a payable
      * transaction to this function. This then handles the distribution of the
@@ -90,12 +88,11 @@ contract InternalSwapPool is BaseHook {
      * @param _amount0 The amount of currency0 to deposit
      * @param _amount1 The amount of currency1 to deposit
      */
-    function depositFees(PoolKey calldata _poolKey, uint _amount0, uint _amount1) public {
+    function depositFees(PoolKey calldata _poolKey, uint256 _amount0, uint256 _amount1) public {
         _poolFees[_poolKey.toId()].amount0 += _amount0;
         _poolFees[_poolKey.toId()].amount1 += _amount1;
     }
- 
- 
+
     /**
      * Takes a collection address and, if there is sufficient fees available to
      * claim, will call the `donate` function against the mapped Uniswap V4 pool.
@@ -108,23 +105,23 @@ contract InternalSwapPool is BaseHook {
     function _distributeFees(PoolKey calldata _poolKey) internal {
         // Get the amount of the native token available to donate
         PoolId poolId = _poolKey.toId();
-        uint donateAmount = _poolFees[poolId].amount0;
-    
+        uint256 donateAmount = _poolFees[poolId].amount0;
+
         // Ensure that the collection has sufficient fees available
         if (donateAmount < DONATE_THRESHOLD_MIN) {
             return;
         }
-        
+
         // Make our donation to the pool
-        poolManager.donate(_poolKey, donateAmount, 0, '');
-    
+        poolManager.donate(_poolKey, donateAmount, 0, "");
+
         // Reduce our available fees
         _poolFees[poolId].amount0 -= donateAmount;
 
         // We need to settle the tokens here
-        _poolKey.currency0.settle(poolManager, address(this), donateAmount, false);        
+        _poolKey.currency0.settle(poolManager, address(this), donateAmount, false);
     }
- 
+
     /**
      * This function defines the hooks that are required, and also importantly those which are
      * not, by our contract. This output determines the contract address that the deployment
@@ -149,141 +146,147 @@ contract InternalSwapPool is BaseHook {
         });
     }
 
-    function _beforeSwap(address, PoolKey calldata key, SwapParams calldata params, bytes calldata) internal override returns (bytes4 selector_, BeforeSwapDelta beforeSwapDelta_, uint24 swapFee_) {
+    function _beforeSwap(address, PoolKey calldata key, SwapParams calldata params, bytes calldata)
+        internal
+        override
+        returns (bytes4 selector_, BeforeSwapDelta beforeSwapDelta_, uint24 swapFee_)
+    {
         swapFee_ = 0;
 
-    // Get the PoolId from the PoolKey
+        // Get the PoolId from the PoolKey
         PoolId poolId = key.toId();
-    
+
         // Frontrun uniswap to sell token1 amounts from our fees into token0 ahead of
         // our fee distribution calls. This acts as a partial orderbook to remove slippage
         // impact against our pool.
-    
+
         // We want to check if out token0 is the eth equivalent, or if it has swapped to token1
         if (params.zeroForOne && _poolFees[poolId].amount1 != 0) {
             // Capture the amount of tokens we will take, and the amount of ETH we will receive
-            uint tokenIn;
-            uint ethOut;
-    
+            uint256 tokenIn;
+            uint256 ethOut;
+
             // Get the current price for our pool to use as an price basis of our swaps
             (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(poolId);
-    
+
             // We need to vary our swap logic based on if we have an exact input or output
             if (params.amountSpecified >= 0) {
                 // token0 for token1 with Exact Output for Input (amountSpecified = positive value representing token1):
                 // -> the user is specifying their swap amount in terms of token1, so the specifiedCurrency is token1
                 // -> the unspecifiedCurrency is token0
-    
+
                 // Since we have an amount of token1 specified, we can determine the maximum
                 // amount that we can transact from our pool fees. We do this by taking the
                 // max value of either the pool token1 fees or the amount specified to swap for.
-                uint amountSpecified = (uint(params.amountSpecified) > _poolFees[poolId].amount1) ? _poolFees[poolId].amount1 : uint(params.amountSpecified);
-    
+                uint256 amountSpecified = (uint256(params.amountSpecified) > _poolFees[poolId].amount1)
+                    ? _poolFees[poolId].amount1
+                    : uint256(params.amountSpecified);
+
                 // Capture the amount of ETH (token0) required at the current pool state to purchase
                 // the amount of token1 specified, capped by the pool fees available.
                 // We don't apply a fee for this as it benefits the ecosystem and essentially performs
                 // a free swap benefitting both parties.
-                (, ethOut, tokenIn, ) = SwapMath.computeSwapStep({
+                (, ethOut, tokenIn,) = SwapMath.computeSwapStep({
                     sqrtPriceCurrentX96: sqrtPriceX96,
                     sqrtPriceTargetX96: params.sqrtPriceLimitX96,
                     liquidity: poolManager.getLiquidity(poolId),
                     // casting to int256 is safe: amountSpecified is capped by pool fees which are << type(int256).max
                     // forge-lint: disable-next-line(unsafe-typecast)
-                    amountRemaining: int(amountSpecified),
+                    amountRemaining: int256(amountSpecified),
                     feePips: 0
                 });
-    
+
                 // Update our hook delta to reduce the upcoming swap amount to show that we have
                 // already spent some of the ETH and received some of the underlying ERC20.
                 // Specified = exact output (T)
                 // Unspecified = ETH
                 // casting to int128 is safe: token amounts from SwapMath are bounded by pool liquidity << type(int128).max
                 // forge-lint: disable-next-line(unsafe-typecast)
-                beforeSwapDelta_ = toBeforeSwapDelta(-int128(int(tokenIn)), int128(int(ethOut)));
+                beforeSwapDelta_ = toBeforeSwapDelta(-int128(int256(tokenIn)), int128(int256(ethOut)));
             } else {
                 // ETH for token1 with Exact Input for Output (amountSpecified = negative value representing ETH):
                 // -> the user is specifying their swap amount in terms of ETH, so the specifiedCurrency is ETH
                 // -> the unspecifiedCurrency is token1
-    
+
                 // Since we have an amount of token0 specified, we need to just determine the
                 // amount that we would receive if we were to convert all of the pool fees. When
                 // we have this value we can find the amount of ETH that would be required to fill
                 // this amount and then determine if we can fill in its entirety, or would require
                 // us to calculate a discounted amount.
-                (, ethOut, tokenIn, ) = SwapMath.computeSwapStep({
+                (, ethOut, tokenIn,) = SwapMath.computeSwapStep({
                     sqrtPriceCurrentX96: sqrtPriceX96,
                     sqrtPriceTargetX96: params.sqrtPriceLimitX96,
                     liquidity: poolManager.getLiquidity(poolId),
-                    amountRemaining: int(_poolFees[poolId].amount1),
+                    amountRemaining: int256(_poolFees[poolId].amount1),
                     feePips: 0
                 });
-    
+
                 // Now that we know how much `ethOut` would be required to fill all of the pool
                 // token1 fees (`tokenIn`), we can see if we can fund enough using the token0
                 // provided.
-                if (ethOut > uint(-params.amountSpecified)) {
+                if (ethOut > uint256(-params.amountSpecified)) {
                     // We need to calculate the percentage of token0 and then apply that same
                     // percentage reduction to the `tokenIn` amount. This will allow us to
                     // successfully fill the order.
-                    uint percentage = (uint(-params.amountSpecified) * 1e18) / ethOut;
-    
+                    uint256 percentage = (uint256(-params.amountSpecified) * 1e18) / ethOut;
+
                     // Apply the same percentage reduction to tokenIn
                     tokenIn = (tokenIn * percentage) / 1e18;
                 }
-    
+
                 // Update our hook delta to reduce the upcoming swap amount to show that we have
                 // already spent some of the ETH and received some of the underlying ERC20.
                 // Specified = exact input (ETH)
                 // Unspecified = token1
                 // casting to int128 is safe: token amounts from SwapMath are bounded by pool liquidity << type(int128).max
                 // forge-lint: disable-next-line(unsafe-typecast)
-                beforeSwapDelta_ = toBeforeSwapDelta(int128(int(ethOut)), -int128(int(tokenIn)));
+                beforeSwapDelta_ = toBeforeSwapDelta(int128(int256(ethOut)), -int128(int256(tokenIn)));
             }
-    
+
             // Reduce the amount of fees that have been extracted from the pool and converted
             // into ETH fees.
             _poolFees[poolId].amount0 += ethOut;
             _poolFees[poolId].amount1 -= tokenIn;
-    
+
             // Sync our tokens
             poolManager.sync(key.currency0);
             poolManager.sync(key.currency1);
-    
+
             // Transfer the tokens to our PoolManager, which will later swap them to our user
             poolManager.take(key.currency0, address(this), ethOut);
             key.currency1.settle(poolManager, address(this), tokenIn, false);
         }
-    
+
         // Set our return selector
         selector_ = IHooks.beforeSwap.selector;
     }
-    
-    function _afterSwap(address, PoolKey calldata key, SwapParams calldata params, BalanceDelta delta, bytes calldata) internal override returns (bytes4 selector_, int128 hookDeltaUnspecified_) {
+
+    function _afterSwap(address, PoolKey calldata key, SwapParams calldata params, BalanceDelta delta, bytes calldata)
+        internal
+        override
+        returns (bytes4 selector_, int128 hookDeltaUnspecified_)
+    {
         // Determine the currency that we will be taking our fee
         Currency swapFeeCurrency = params.amountSpecified < 0 == params.zeroForOne ? key.currency1 : key.currency0;
-    
+
         // Capture the amount received from the swap
         int128 swapAmount = params.amountSpecified < 0 == params.zeroForOne ? delta.amount1() : delta.amount0();
-    
+
         // Calculate the swap fee and ensure it is a positive uint
-        uint swapFee = uint(uint128(swapAmount < 0 ? -swapAmount : swapAmount)) * 99 / 100;
-    
+        uint256 swapFee = uint256(uint128(swapAmount < 0 ? -swapAmount : swapAmount)) * 99 / 100;
+
         // Calculate a percentage of the swap amount to capture as the fee. For this hook example we
         // will take 1% of the value that would be received.
-        depositFees(
-            key,
-            params.zeroForOne ? swapFee : 0,
-            params.zeroForOne ? 0 : swapFee
-        );
-    
+        depositFees(key, params.zeroForOne ? swapFee : 0, params.zeroForOne ? 0 : swapFee);
+
         // Take our swap fees from the {PoolManager}
         swapFeeCurrency.take(poolManager, address(this), swapFee, false);
-    
+
         // Set our hookDelta to remove the amount of fees from the amount that the user will receive
         // casting to int128 is safe: swapFee is 1% of a swap amount which is << type(int128).max
         // forge-lint: disable-next-line(unsafe-typecast)
-        hookDeltaUnspecified_ = -int128(int(swapFee));
-    
+        hookDeltaUnspecified_ = -int128(int256(swapFee));
+
         // Distribute fees to our LPs
         _distributeFees(key);
         selector_ = IHooks.afterSwap.selector;
